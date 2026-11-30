@@ -117,7 +117,7 @@ async function sync(req, env, uid) {
     if (r.type !== "in" && r.type !== "out") continue;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.date))) continue;
     const cur = CURS.includes(r.cur) ? r.cur : "EUR";
-    stmts.push(env.DB.prepare(UPSERT).bind(uid, id, r.type, amount, str(r.cat, 40), str(r.pay, 40), cur, r.date, str(r.note, 200), ut, 0, ts));
+    stmts.push(env.DB.prepare(UPSERT).bind(uid, id, r.type, amount, str(r.cat, 40), str(r.pay, 40), cur, r.date, str(r.note, 1000), ut, 0, ts));
   }
   if (b.settings && typeof b.settings === "object") {
     const data = JSON.stringify(b.settings.data || {});

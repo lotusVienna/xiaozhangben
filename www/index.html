@@ -21,7 +21,7 @@ body{max-width:560px;margin:0 auto;padding:16px 16px 96px}
 .sum .row{display:flex;gap:24px;font-size:14px;opacity:.92}
 .day{font-size:13px;color:var(--mute);margin:18px 4px 6px;display:flex;justify-content:space-between}
 .item{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:6px;width:100%;text-align:left;color:var(--ink);font:inherit}
-.item .c{flex:1;min-width:0}.item .n{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .c{flex:1;min-width:0}.item .n{font-size:12px;color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;margin-top:2px}
 .amt{font-weight:700;font-variant-numeric:tabular-nums}.amt.in{color:var(--in)}.amt.out{color:var(--out)}
 .empty{text-align:center;color:var(--mute);padding:48px 0}
 .fab{position:fixed;right:max(16px,calc(50% - 264px));bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--acc);color:var(--on);border:0;border-radius:28px;height:56px;padding:0 24px;font-size:16px;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25)}
@@ -38,6 +38,8 @@ body{max-width:560px;margin:0 auto;padding:16px 16px 96px}
 .mi{display:block;width:100%;height:46px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;padding:0 14px}
 html{scrollbar-gutter:stable}
 html.lock,html.lock body{overflow:hidden;touch-action:none}
+textarea{display:block;width:100%;min-height:44px;max-height:200px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px 12px;font:inherit;font-size:16px;line-height:1.4;resize:none;overflow-y:auto}
+.cats button{max-width:100%;white-space:normal;text-align:left}
 dialog{max-height:88vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
 dialog{border:0;border-radius:18px;padding:18px;width:min(92vw,520px);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
@@ -118,7 +120,7 @@ input,select{width:100%;height:44px;border:1px solid var(--line);border-radius:1
 <div id="pay-warn" hidden style="font-size:13px;color:var(--out);margin-top:6px"></div>
 <div style="font-size:12px;color:var(--mute);margin-top:6px">长按自定义的分类或方式可删除</div>
 <label>日期</label><input id="date" type="date">
-<label>备注</label><input id="note" type="text" placeholder="选填">
+<label>备注</label><textarea id="note" rows="1" maxlength="1000" placeholder="选填，可换行"></textarea>
 <div id="hnote"></div>
 <div class="act"><button class="del" id="del" hidden>删除</button><button id="cancel">取消</button><button class="ok" id="save">保存</button></div>
 </dialog>
@@ -188,6 +190,7 @@ function render(){
   b.querySelector(".amt").textContent=(r.type==="in"?"+":"-")+mny(r.amount);
   b.onclick=()=>openDlg(r);el.append(b)});
 }
+function fitNote(){const n=$("note");n.style.height="auto";n.style.height=Math.min(n.scrollHeight+2,200)+"px"}
 function drawCurs(){const c=$("curs");c.textContent="";Object.keys(CUR).forEach(k=>{const b=document.createElement("button");b.textContent=k;b.className=k===cur?"on":"";b.onclick=()=>{cur=k;drawCurs()};c.append(b)})}
 function setType(t){type=t;document.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
  if(!allCats(t).includes(cat))cat=allCats(t)[0];$("paylbl").textContent=t==="in"?"收款方式":"支付方式";drawCats();drawPays()}
@@ -214,7 +217,7 @@ function drawHist(){
   items.forEach(it=>{const b=document.createElement("button");b.textContent=txt(it);b.onclick=()=>fn(it);w.append(b)});
   box.append(l,w)};
  fill("hamt","「"+cat+"」常用金额",sorted(am),it=>CUR[it.c]+fmt(it.v),it=>{$("amount").value=it.v;cur=it.c;drawCurs()});
- fill("hnote","「"+cat+"」历史备注",sorted(nt),it=>it.t,it=>{$("note").value=it.t})}
+ fill("hnote","「"+cat+"」历史备注",sorted(nt),it=>it.t,it=>{$("note").value=it.t;fitNote()})}
 function drawPays(){const c=$("pays");c.textContent="";c.style.outline="";$("pay-warn").hidden=true;
  allPay().forEach(n=>{const b=document.createElement("button");b.textContent=n;b.className=n===pay?"on":"";
   b.onclick=()=>{pay=n;drawPays()};
@@ -227,7 +230,7 @@ function drawPays(){const c=$("pays");c.textContent="";c.style.outline="";$("pay
   if(!allPay().includes(v)){customPay.push(v);savePay()}pay=v;drawPays()};
  c.append(add)}
 function openDlg(r){editId=r?r.id:null;cat=r?r.cat:"";pay=r?(r.pay||""):"";cur=r?curOf(r):lastCur;setType(r?r.type:"out");
- $("amount").value=r?r.amount:"";$("date").value=r?r.date:today();$("note").value=r?r.note:"";$("del").hidden=!r;drawCurs();$("dlg").showModal();if(!r)$("amount").focus()}
+ $("amount").value=r?r.amount:"";$("date").value=r?r.date:today();$("note").value=r?r.note:"";$("del").hidden=!r;drawCurs();$("dlg").showModal();fitNote();if(!r)$("amount").focus()}
 document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>setType(b.dataset.t));
 $("add").onclick=()=>openDlg();$("cancel").onclick=()=>$("dlg").close();
 $("save").onclick=()=>{const a=parseFloat($("amount").value);if(!(a>0)){$("amount").focus();return}
@@ -482,6 +485,7 @@ if(!(window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App))$("upd-btn").hi
  HTMLDialogElement.prototype.showModal=function(){if(o)o.call(this);document.documentElement.classList.add("lock")};
  document.addEventListener("close",()=>{if(!document.querySelector("dialog[open]"))document.documentElement.classList.remove("lock")},true);
  document.addEventListener("cancel",()=>setTimeout(()=>{if(!document.querySelector("dialog[open]"))document.documentElement.classList.remove("lock")},0),true)})();
+$("note").addEventListener("input",fitNote);
 $("menu-btn").onclick=()=>$("mdlg").showModal();
 $("m-close").onclick=()=>$("mdlg").close();
 document.querySelectorAll("#mdlg .mi").forEach(b=>b.addEventListener("click",()=>$("mdlg").close()));
