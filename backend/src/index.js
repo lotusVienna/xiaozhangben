@@ -89,9 +89,9 @@ async function session(req, env) {
 }
 
 const UPSERT =
-  "INSERT INTO records(user_id,id,type,amount,cat,pay,cur,date,note,updated_at,deleted,srv_ts) VALUES(?,?,?,?,?,?,?,?,?,?,?,?) " +
+  "INSERT INTO records(user_id,id,type,amount,cat,pay,cur,date,note,expr,updated_at,deleted,srv_ts) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) " +
   "ON CONFLICT(user_id,id) DO UPDATE SET type=excluded.type,amount=excluded.amount,cat=excluded.cat,pay=excluded.pay,cur=excluded.cur," +
-  "date=excluded.date,note=excluded.note,updated_at=excluded.updated_at,deleted=excluded.deleted,srv_ts=excluded.srv_ts " +
+  "date=excluded.date,note=excluded.note,expr=excluded.expr,updated_at=excluded.updated_at,deleted=excluded.deleted,srv_ts=excluded.srv_ts " +
   "WHERE excluded.updated_at>records.updated_at";
 
 const str = (v, n) => String(v == null ? "" : v).slice(0, n);
@@ -109,7 +109,7 @@ async function sync(req, env, uid) {
     if (ut > now + 864e5) ut = now;
     const ts = now * 1000 + i++;
     if (r.deleted) {
-      stmts.push(env.DB.prepare(UPSERT).bind(uid, id, null, null, null, null, null, null, null, ut, 1, ts));
+      stmts.push(env.DB.prepare(UPSERT).bind(uid, id, null, null, null, null, null, null, null, null, ut, 1, ts));
       continue;
     }
     const amount = Number(r.amount);
@@ -117,7 +117,7 @@ async function sync(req, env, uid) {
     if (r.type !== "in" && r.type !== "out") continue;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(r.date))) continue;
     const cur = CURS.includes(r.cur) ? r.cur : "EUR";
-    stmts.push(env.DB.prepare(UPSERT).bind(uid, id, r.type, amount, str(r.cat, 40), str(r.pay, 40), cur, r.date, str(r.note, 1000), ut, 0, ts));
+    stmts.push(env.DB.prepare(UPSERT).bind(uid, id, r.type, amount, str(r.cat, 40), str(r.pay, 40), cur, r.date, str(r.note, 1000), str(r.expr, 200) || null, ut, 0, ts));
   }
   if (b.settings && typeof b.settings === "object") {
     const data = JSON.stringify(b.settings.data || {});
@@ -135,7 +135,7 @@ async function sync(req, env, uid) {
   if (b.since != null) {
     const since = Number(b.since) || 0;
     const { results } = await env.DB.prepare(
-      "SELECT id,type,amount,cat,pay,cur,date,note,updated_at,deleted,srv_ts FROM records WHERE user_id=? AND srv_ts>? ORDER BY srv_ts LIMIT 500"
+      "SELECT id,type,amount,cat,pay,cur,date,note,expr,updated_at,deleted,srv_ts FROM records WHERE user_id=? AND srv_ts>? ORDER BY srv_ts LIMIT 500"
     ).bind(uid, since).all();
     out.records = results.map((x) => ({ ...x, deleted: !!x.deleted }));
     out.more = results.length === 500;
