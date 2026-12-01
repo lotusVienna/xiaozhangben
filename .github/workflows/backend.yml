@@ -32,6 +32,8 @@ jobs:
           sed -i "s/REPLACE_ME/$ID/" wrangler.toml
       - name: Apply schema
         run: npx --yes wrangler@4 d1 execute ledger --remote --yes --file=schema.sql
+      - name: Migrate (add expr column if missing)
+        run: npx --yes wrangler@4 d1 execute ledger --remote --yes --command "ALTER TABLE records ADD COLUMN expr TEXT" || true
       - name: Deploy worker
         run: npx --yes wrangler@4 deploy
       - name: Set Resend key
