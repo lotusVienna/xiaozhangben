@@ -35,7 +35,8 @@ body{max-width:560px;margin:0 auto;padding:16px 16px 96px}
 .yt{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.yt td,.yt th{padding:8px 4px;text-align:right;border-bottom:1px solid var(--line)}.yt th:first-child,.yt td:first-child{text-align:left}.yt th{color:var(--mute);font-weight:400}.yt tr.cl{cursor:pointer}
 .mb{width:44px;height:44px;flex:none;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:20px;position:relative}
 .mb i{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--out);display:none}
-.mi{display:block;width:100%;height:46px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;padding:0 14px}
+.mi{display:flex;align-items:center;justify-content:space-between;width:100%;height:46px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;padding:0 14px}
+.mi[hidden]{display:none}
 html{scrollbar-gutter:stable}
 html.lock,html.lock body{overflow:hidden;touch-action:none}
 textarea{display:block;width:100%;min-height:44px;max-height:200px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:10px 12px;font:inherit;font-size:16px;line-height:1.4;resize:none;overflow-y:auto}
@@ -90,9 +91,9 @@ input,select{width:100%;height:44px;border:1px solid var(--line);border-radius:1
 <button class="mi" id="acct-btn">账号与同步</button>
 <button class="mi" id="exp-csv">导出 CSV</button>
 <button class="mi" id="imp-btn">导入 CSV</button>
-<button class="mi" id="upd-btn">检查更新</button>
+<button class="mi" id="upd-btn"><span>检查更新</span><span id="upd-ver" style="font-size:13px;color:var(--mute)"></span></button>
 <div id="syncst" style="text-align:center;font-size:12px;color:var(--mute);margin-top:12px"></div>
-<div id="ver" style="text-align:center;font-size:12px;color:var(--mute);margin-top:6px"></div>
+<div id="ver" hidden></div>
 <div class="act"><button id="m-close">关闭</button></div>
 </dialog>
 
@@ -477,6 +478,14 @@ document.querySelectorAll(".sg button").forEach(b=>b.onclick=()=>{sumMode=b.data
 $("sum-btn").onclick=()=>{drawSum();$("sdlg").showModal();ensureHist().then(c=>{if(c&&$("sdlg").open)drawSum()})};$("sclose").onclick=()=>$("sdlg").close();
 const REPO="lotusVienna/xiaozhangben";
 let updCancelled=false,updUri="";
+const isApp=()=>!!(window.Capacitor&&(Capacitor.getPlatform?Capacitor.getPlatform()!=="web":Capacitor.Plugins));
+const setVer=n=>{$("ver").textContent="当前版本 v"+n;$("upd-ver").textContent="v"+n};
+function showUpdIssue(msg,url){
+ if(!isApp()){alert(msg);return}
+ updUri="";$("u-web").textContent="用浏览器下载";
+ $("u-web").onclick=()=>{window.location.href=url||("https://github.com/"+REPO+"/releases/latest")};
+ $("u-close").onclick=()=>$("udlg").close();
+ uMsg(msg,0,true);$("udlg").showModal()}
 const APKT="application/vnd.android.package-archive";
 function uMsg(t,pct,showBtns){$("u-msg").textContent=t;$("u-bar").style.width=(pct==null?0:Math.round(pct*100))+"%";
  $("u-open").hidden=!(showBtns&&updUri);$("u-web").hidden=!showBtns}
@@ -484,8 +493,8 @@ async function openInstaller(){const P=Capacitor.Plugins;
  await P.FileOpener.open({filePath:updUri,contentType:APKT})}
 async function installUpdate(url,ver){
  const P=window.Capacitor&&Capacitor.Plugins;
- if(!P||!P.Filesystem||!P.FileOpener){window.location.href=url;return}
- updCancelled=false;updUri="";$("u-web").onclick=()=>{window.location.href=url};
+ if(!P||!P.Filesystem||!P.FileOpener){showUpdIssue("这个安装包缺少 App 内安装组件，无法直接安装。\n请先用浏览器下载安装最新版，之后就可以在 App 内更新了。",url);return}
+ updCancelled=false;updUri="";$("u-web").textContent="用浏览器下载";$("u-web").onclick=()=>{window.location.href=url};
  $("u-open").onclick=()=>openInstaller().catch(e=>uMsg("无法打开安装界面："+(e.message||e),1,true));
  $("u-close").onclick=()=>{updCancelled=true;$("udlg").close()};
  uMsg("正在下载 v"+ver+" …",0,false);$("udlg").showModal();
@@ -501,9 +510,9 @@ async function installUpdate(url,ver){
  finally{if(h)h.remove()}}
 async function checkUpdate(manual){
  const P=window.Capacitor&&Capacitor.Plugins;
- if(!P||!P.App){if(manual)alert("检查更新仅在 App 内可用");return}
+ if(!P||!P.App){if(manual)showUpdIssue(isApp()?"这个安装包缺少版本检测组件，无法在 App 内更新。\n请先到 GitHub 的 Releases 页面下载安装最新版，装好之后就可以在 App 内更新了。":"检查更新仅在手机 App 内可用");return}
  try{
-  const info=await P.App.getInfo();const cur=parseInt(info.build)||0;$("ver").textContent="当前版本 v"+cur;
+  const info=await P.App.getInfo();const cur=parseInt(info.build)||0;setVer(cur);
   try{localStorage.setItem("ledger_upd",String(Date.now()))}catch(e){}
   const j=await(await fetch("https://api.github.com/repos/"+REPO+"/releases/latest")).json();
   const latest=parseInt(String(j.tag_name||"").replace(/\D/g,""))||0;
@@ -610,7 +619,7 @@ $("a-del").onclick=async()=>{if(!confirm("将永久删除云端账号和云端�
  if(!confirm("再确认一次：删除云端账号和数据？"))return;
  try{await api("/account/delete",{});S={};saveS();tomb=[];saveT();syncMsg="";amsg("云端账号和数据已删除");updateSyncUI()}catch(e){amsg(e.message||"删除失败，请检查网络")}};
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")runPresets();if(document.visibilityState==="visible"&&S.token&&Date.now()-(S.lastSync||0)>6e4)doSync()});
-if(!(window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App))$("upd-btn").hidden=true;
+if(!isApp())$("upd-btn").hidden=true;else if(!(Capacitor.Plugins&&Capacitor.Plugins.App))$("upd-ver").textContent="版本未知";
 (function(){const o=HTMLDialogElement.prototype.showModal;
  HTMLDialogElement.prototype.showModal=function(){if(o)o.call(this);document.documentElement.classList.add("lock")};
  document.addEventListener("close",()=>{if(!document.querySelector("dialog[open]"))document.documentElement.classList.remove("lock")},true);
@@ -624,7 +633,7 @@ $("m-close").onclick=()=>$("mdlg").close();
 document.querySelectorAll("#mdlg .mi").forEach(b=>b.addEventListener("click",()=>$("mdlg").close()));
 $("q").oninput=render;
 load();render();ensureHist();runPresets();updateSyncUI();if(S.token)doSync();
-try{if(Date.now()-Number(localStorage.getItem("ledger_upd")||0)>864e5)checkUpdate(false);else if(window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App)Capacitor.Plugins.App.getInfo().then(i=>{$("ver").textContent="当前版本 v"+(parseInt(i.build)||0)}).catch(()=>{})}catch(e){}
+try{if(Date.now()-Number(localStorage.getItem("ledger_upd")||0)>864e5)checkUpdate(false);else if(window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App)Capacitor.Plugins.App.getInfo().then(i=>setVer(parseInt(i.build)||0)).catch(()=>{})}catch(e){}
 </script>
 </body>
 </html>
