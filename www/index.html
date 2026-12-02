@@ -45,7 +45,10 @@ textarea{display:block;width:100%;min-height:44px;max-height:200px;border:1px so
 #dlg .dfoot{padding:10px 18px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:var(--card)}
 #dlg .dfoot .act{margin-top:0}
 .ops{margin-top:8px}.ops button{min-width:46px;text-align:center;font-size:16px;padding:6px 10px}
-dialog{max-height:88vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.cats.hs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-bottom:2px}
+.cats.hs::-webkit-scrollbar{display:none}
+.cats.hs button{flex:none;white-space:nowrap;max-width:70vw;overflow:hidden;text-overflow:ellipsis}
+dialog{max-height:88vh;overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y}
 dialog{border:0;border-radius:18px;padding:18px;width:min(92vw,520px);background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
@@ -66,7 +69,7 @@ input,select{width:100%;height:44px;border:1px solid var(--line);border-radius:1
 <div style="display:flex;gap:10px;margin-bottom:12px"><input id="q" type="search" placeholder="搜索备注、分类、方式、金额" style="flex:1;min-width:0"><button id="menu-btn" class="mb" aria-label="菜单">☰<i id="menu-dot"></i></button></div>
 <div class="top"><button id="prev" aria-label="上个月">‹</button><h1 id="mt"></h1><button id="next" aria-label="下个月">›</button></div>
 <div class="cats" id="curtabs" style="margin-top:12px"></div>
-<div class="sum"><div style="font-size:13px;opacity:.85">本月结余</div><div class="bal" id="bal"></div>
+<div class="sum"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><span style="font-size:13px;opacity:.85">本月结余</span><span id="yr" style="font-size:11px;opacity:.8;text-align:right;line-height:1.5;white-space:pre"></span></div><div class="bal" id="bal"></div>
 <div class="row"><span id="inc"></span><span id="exp"></span></div></div>
 <div id="list"></div>
 <input type="file" id="imp" accept=".csv,text/csv" hidden>
@@ -133,11 +136,12 @@ input,select{width:100%;height:44px;border:1px solid var(--line);border-radius:1
 <div class="cats ops" id="ops"></div>
 <div id="a-res" hidden style="font-size:14px;margin-top:6px"></div>
 <div id="hamt"></div>
-<div class="cats" id="curs" style="margin-top:8px"></div>
+<div class="cats hs" id="curs" style="margin-top:8px"></div>
 <label>分类</label><div class="cats" id="cats"></div>
 <label id="paylbl">支付方式</label><div class="cats" id="pays"></div>
 <div id="pay-warn" hidden style="font-size:13px;color:var(--out);margin-top:6px"></div>
-<div style="font-size:12px;color:var(--mute);margin-top:6px">长按自定义的分类或方式可删除</div>
+<div style="font-size:12px;color:var(--mute);margin-top:6px">长按分类或支付方式可删除（有对应记录时会先提醒）</div>
+<div id="restore-row" hidden style="margin-top:6px"><button type="button" id="restore-btn" style="border:none;background:none;color:var(--acc);font:inherit;font-size:13px;padding:0;text-decoration:underline">恢复已删除的预设分类和方式</button></div>
 <div id="daterow"><label>日期</label><input id="date" type="date"></div>
 <div id="dayrow" hidden><label>每月几号记账（1–31，当月没有这一天就记在月底）</label><input id="pday" type="number" min="1" max="31" inputmode="numeric" placeholder="如 5"></div>
 <div id="noterow"><label>备注</label><textarea id="note" rows="1" maxlength="1000" placeholder="选填，可换行"></textarea>
@@ -154,8 +158,11 @@ const saveCats=()=>{try{localStorage.setItem("ledger_cats",JSON.stringify(custom
 const BASEPAY=["刷卡","转账","现金"];let customPay=[];
 try{const c=JSON.parse(localStorage.getItem("ledger_pay")||"null");if(Array.isArray(c))customPay=c}catch(e){}
 const savePay=()=>{try{localStorage.setItem("ledger_pay",JSON.stringify(customPay))}catch(e){}S.setAt=Date.now();saveS();scheduleSync()};
-const allPay=()=>BASEPAY.concat(customPay);let pay="",lastPay="";
-const allCats=t=>BASE[t].concat(custom[t]);
+const allPay=()=>BASEPAY.concat(customPay).filter(n=>!hid.pay.includes(n));let pay="",lastPay="";
+let hid={out:[],in:[],pay:[]};
+try{const c=JSON.parse(localStorage.getItem("ledger_hid")||"null");if(c&&Array.isArray(c.out)&&Array.isArray(c.in)&&Array.isArray(c.pay))hid=c}catch(e){}
+function saveHid(){try{localStorage.setItem("ledger_hid",JSON.stringify(hid))}catch(e){}S.setAt=Date.now();saveS();scheduleSync()}
+const allCats=t=>BASE[t].concat(custom[t]).filter(n=>!hid[t].includes(n));
 const CUR={EUR:"€",USD:"$",CNY:"CN¥",GBP:"£",JPY:"JP¥",HKD:"HK$",CHF:"CHF "};
 let cur="EUR",lastCur="EUR",viewCur="EUR";
 const curOf=r=>CUR[r.cur]?r.cur:"EUR";
@@ -204,6 +211,8 @@ function render(){
  const L=M.filter(r=>curOf(r)===viewCur).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
  const inc=L.filter(r=>r.type==="in").reduce((s,r)=>s+r.amount,0),exp=L.filter(r=>r.type==="out").reduce((s,r)=>s+r.amount,0);
  $("bal").textContent=mny(inc-exp);$("inc").textContent="收入 "+mny(inc);$("exp").textContent="支出 "+mny(exp);
+ const yl=data.filter(r=>r.date.startsWith(y)&&curOf(r)===viewCur);
+ $("yr").textContent="全年收入 "+mny(yl.filter(r=>r.type==="in").reduce((t,r)=>t+r.amount,0))+"\n全年支出 "+mny(yl.filter(r=>r.type==="out").reduce((t,r)=>t+r.amount,0));
  const el=$("list");el.textContent="";
  if(!L.length){el.innerHTML='<div class="empty">这个月还没有记录<br>点右下角「记一笔」开始</div>';return}
  let last="";
@@ -219,27 +228,37 @@ function render(){
 function fitNote(){const n=$("note");n.style.height="auto";n.style.height=Math.min(n.scrollHeight+2,200)+"px"}
 function drawCurs(){const c=$("curs");c.textContent="";Object.keys(CUR).forEach(k=>{const b=document.createElement("button");b.textContent=k;b.className=k===cur?"on":"";b.onclick=()=>{cur=k;drawCurs()};c.append(b)})}
 function setType(t){type=t;document.querySelectorAll(".seg button").forEach(b=>b.classList.toggle("on",b.dataset.t===t));
- if(!allCats(t).includes(cat))cat=allCats(t)[0];$("paylbl").textContent=t==="in"?"收款方式":"支付方式";drawCats();drawPays()}
+ if(!allCats(t).includes(cat))cat=allCats(t)[0]||"";$("paylbl").textContent=t==="in"?"收款方式":"支付方式";drawCats();drawPays()}
+const drawRestore=()=>{$("restore-row").hidden=!(hid.out.length||hid.in.length||hid.pay.length)};
+function longPress(b,fn){let tm;
+ b.addEventListener("touchstart",()=>{tm=setTimeout(fn,700)},{passive:true});
+ ["touchend","touchmove","touchcancel"].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(tm),{passive:true}));
+ b.oncontextmenu=e=>{e.preventDefault();fn()}}
 function drawCats(){const c=$("cats");c.textContent="";
  allCats(type).forEach(n=>{const b=document.createElement("button");b.textContent=n;b.className=n===cat?"on":"";
   b.onclick=()=>{cat=n;drawCats()};
-  if(custom[type].includes(n)){let tm;const del=()=>{if(confirm("删除自定义分类「"+n+"」？\n已有记录不受影响。")){custom[type]=custom[type].filter(x=>x!==n);saveCats();if(cat===n)cat=BASE[type][0];drawCats()}};
-   b.addEventListener("touchstart",()=>{tm=setTimeout(del,700)},{passive:true});["touchend","touchmove","touchcancel"].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(tm),{passive:true}));
-   b.oncontextmenu=e=>{e.preventDefault();del()}}
+  longPress(b,()=>{
+   if(allCats(type).length<=1){alert("至少要保留一个分类");return}
+   const used=data.filter(r=>r.type===type&&r.cat===n).length,pu=type==="out"?presets.filter(p=>p.cat===n).length:0;
+   if((used||pu)&&!confirm("分类「"+n+"」下有 "+used+" 条记录"+(pu?"、"+pu+" 个固定支出":"")+"。\n删除后这些记录会保留，只是以后不能再选这个分类。\n确定删除吗？"))return;
+   if(custom[type].includes(n)){custom[type]=custom[type].filter(x=>x!==n);saveCats()}
+   if(BASE[type].includes(n)&&!hid[type].includes(n)){hid[type].push(n);saveHid()}
+   if(cat===n)cat=allCats(type)[0]||"";drawCats()});
   c.append(b)});
  const add=document.createElement("button");add.textContent="+ 自定义";add.style.borderStyle="dashed";
  add.onclick=()=>{const v=(prompt("新分类名称")||"").trim().slice(0,8);if(!v)return;
+  if(hid[type].includes(v)){hid[type]=hid[type].filter(x=>x!==v);saveHid();cat=v;drawCats();return}
   if(allCats(type).includes(v)){cat=v;drawCats();return}
   custom[type].push(v);saveCats();cat=v;drawCats()};
- c.append(add);drawHist()}
+ c.append(add);drawRestore();drawHist()}
 function drawHist(){
  const L=data.filter(r=>r.type===type&&r.cat===cat&&r.id!==editId).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
  const am={},nt={};
  L.forEach(r=>{const c=curOf(r),k=c+"|"+r.amount;(am[k]=am[k]||{c,v:r.amount,n:0}).n++;if(r.note)(nt[r.note]=nt[r.note]||{t:r.note,n:0}).n++});
- const sorted=o=>Object.values(o).sort((a,b)=>b.n-a.n).slice(0,6);
+ const sorted=o=>Object.values(o).sort((a,b)=>b.n-a.n).slice(0,10);
  const fill=(id,label,items,txt,fn)=>{const box=$(id);box.textContent="";if(!items.length)return;
   const l=document.createElement("div");l.textContent=label;l.style.cssText="font-size:12px;color:var(--mute);margin:8px 0 4px";
-  const w=document.createElement("div");w.className="cats";
+  const w=document.createElement("div");w.className="cats hs";
   items.forEach(it=>{const b=document.createElement("button");b.textContent=txt(it);b.onclick=()=>fn(it);w.append(b)});
   box.append(l,w)};
  fill("hamt","「"+cat+"」常用金额",sorted(am),it=>CUR[it.c]+fmt(it.v),it=>{$("amount").value=it.v;cur=it.c;drawCurs()});
@@ -247,14 +266,20 @@ function drawHist(){
 function drawPays(){const c=$("pays");c.textContent="";c.style.outline="";$("pay-warn").hidden=true;
  allPay().forEach(n=>{const b=document.createElement("button");b.textContent=n;b.className=n===pay?"on":"";
   b.onclick=()=>{pay=n;drawPays()};
-  if(customPay.includes(n)){let tm;const del=()=>{if(confirm("删除自定义方式「"+n+"」？\n已有记录不受影响。")){customPay=customPay.filter(x=>x!==n);savePay();if(pay===n)pay="";drawPays()}};
-   b.addEventListener("touchstart",()=>{tm=setTimeout(del,700)},{passive:true});["touchend","touchmove","touchcancel"].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(tm),{passive:true}));
-   b.oncontextmenu=e=>{e.preventDefault();del()}}
+  longPress(b,()=>{
+   if(allPay().length<=1){alert("至少要保留一个支付方式");return}
+   const used=data.filter(r=>r.pay===n).length,pu=presets.filter(p=>p.pay===n).length;
+   if((used||pu)&&!confirm("「"+n+"」有 "+used+" 条记录"+(pu?"、"+pu+" 个固定支出":"")+"在使用。\n删除后这些记录会保留，只是以后不能再选这个方式。\n确定删除吗？"))return;
+   if(customPay.includes(n)){customPay=customPay.filter(x=>x!==n);savePay()}
+   if(BASEPAY.includes(n)&&!hid.pay.includes(n)){hid.pay.push(n);saveHid()}
+   if(pay===n)pay="";drawPays()});
   c.append(b)});
  const add=document.createElement("button");add.textContent="+ 添加";add.style.borderStyle="dashed";
  add.onclick=()=>{const v=(prompt("新方式名称（如 支付宝、微信）")||"").trim().slice(0,8);if(!v)return;
-  if(!allPay().includes(v)){customPay.push(v);savePay()}pay=v;drawPays()};
- c.append(add)}
+  if(hid.pay.includes(v)){hid.pay=hid.pay.filter(x=>x!==v);saveHid()}
+  else if(!allPay().includes(v)){customPay.push(v);savePay()}
+  pay=v;drawPays()};
+ c.append(add);drawRestore()}
 const OPRE=/[+\-*/×÷xX()（）−]/;
 function evalExpr(str){
  const s=String(str).replace(/\s+/g,"").replace(/×|x|X/g,"*").replace(/÷/g,"/").replace(/[−–—]/g,"-").replace(/＋/g,"+").replace(/（/g,"(").replace(/）/g,")").replace(/,/g,".");
@@ -271,7 +296,7 @@ function updRes(){const raw=$("amount").value.trim(),el=$("a-res");
   if(v>0){el.textContent="= "+fmt(v);el.style.color="var(--acc)"}else{el.textContent="算式不完整或不正确";el.style.color="var(--mute)"}}
  else el.hidden=true}
 function drawOps(){const c=$("ops");c.textContent="";
- [["+","+"],["−","−"],["×","×"],["÷","÷"],["(","("],[")",")"],["⌫",null]].forEach(([t,v])=>{
+ [["+","+"],["−","−"],["×","×"],["÷","÷"],["(","("],[")",")"]].forEach(([t,v])=>{
   const b=document.createElement("button");b.type="button";b.textContent=t;
   b.addEventListener("pointerdown",e=>e.preventDefault());
   b.onclick=()=>{const el=$("amount");const a=el.selectionStart==null?el.value.length:el.selectionStart,z=el.selectionEnd==null?a:el.selectionEnd;
@@ -525,18 +550,20 @@ function applySettings(rs,first){
  const MRE=/^\d{4}-\d{2}$/;
  const okP=a=>Array.isArray(a)?a.filter(x=>x&&typeof x==="object"&&x.id&&x.name).slice(0,50).map(x=>({id:Number(x.id),name:String(x.name).slice(0,40),amount:Number(x.amount)||0,expr:x.expr?String(x.expr).slice(0,200):"",cur:CUR[x.cur]?x.cur:"EUR",cat:String(x.cat||"").slice(0,40),pay:String(x.pay||"").slice(0,40),day:Math.min(31,Math.max(1,parseInt(x.day)||1)),start:MRE.test(x.start)?x.start:"",done:Array.isArray(x.done)?x.done.filter(m=>MRE.test(m)).slice(-120):[]})):[];
  const rpre=okP(d.presets);
+ const rh={out:okA(d.hid&&d.hid.out),in:okA(d.hid&&d.hid.in),pay:okA(d.hid&&d.hid.pay)};
  if(first){const u=(a,b)=>[...new Set(a.concat(b))];
   custom={out:u(custom.out,rc.out),in:u(custom.in,rc.in)};customPay=u(customPay,rp);
+  hid={out:u(hid.out,rh.out),in:u(hid.in,rh.in),pay:u(hid.pay,rh.pay)};
   rpre.forEach(x=>{const l=presets.find(y=>y.id===x.id);if(!l)presets.push(x);else l.done=[...new Set(l.done.concat(x.done))]});S.setAt=Date.now()}
- else if(rs.updated_at>(S.setAt||0)){custom=rc;customPay=rp;presets=rpre;S.setAt=rs.updated_at;S.setPushed=rs.updated_at}
+ else if(rs.updated_at>(S.setAt||0)){custom=rc;customPay=rp;presets=rpre;hid=rh;S.setAt=rs.updated_at;S.setPushed=rs.updated_at}
  else return;
- try{localStorage.setItem("ledger_cats",JSON.stringify(custom));localStorage.setItem("ledger_pay",JSON.stringify(customPay));localStorage.setItem("ledger_presets",JSON.stringify(presets))}catch(e){}
+ try{localStorage.setItem("ledger_cats",JSON.stringify(custom));localStorage.setItem("ledger_pay",JSON.stringify(customPay));localStorage.setItem("ledger_presets",JSON.stringify(presets));localStorage.setItem("ledger_hid",JSON.stringify(hid))}catch(e){}
  runPresets()}
 async function doSync(manual){
  if(!S.token||syncing)return;syncing=true;syncMsg="同步中…";updateSyncUI();
  try{
   const t0=Date.now();const first=!S.init;
-  if(first&&!S.setAt&&(custom.out.length||custom.in.length||customPay.length||presets.length)){S.setAt=Date.now();saveS()}
+  if(first&&!S.setAt&&(custom.out.length||custom.in.length||customPay.length||presets.length||hid.out.length||hid.in.length||hid.pay.length)){S.setAt=Date.now();saveS()}
   if(!data.every(r=>r.updated_at)){data.forEach(r=>{if(!r.updated_at)r.updated_at=t0});persistRaw()}
   const pulled=new Set();let cursor=S.cursor||0,since=Math.max(0,cursor-1e7),res,changed=false;
   do{res=await api("/sync",{since});
@@ -548,7 +575,7 @@ async function doSync(manual){
   const tsent=tomb.slice();
   const items=dirty.concat(tsent.map(t=>({id:String(t.id),deleted:true,updated_at:t.updated_at})));
   const setDirty=(S.setAt||0)>(S.setPushed||0);
-  const setObj=setDirty?{data:{custom,customPay,presets},updated_at:S.setAt}:null;
+  const setObj=setDirty?{data:{custom,customPay,presets,hid},updated_at:S.setAt}:null;
   for(let i=0;i<Math.max(1,Math.ceil(items.length/100));i++){
    const chunk=items.slice(i*100,i*100+100);
    if(!chunk.length&&!(i===0&&setObj))break;
@@ -590,6 +617,7 @@ if(!(window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.App))$("upd-btn").hi
  document.addEventListener("cancel",()=>setTimeout(()=>{if(!document.querySelector("dialog[open]"))document.documentElement.classList.remove("lock")},0),true)})();
 $("note").addEventListener("input",fitNote);
 $("amount").addEventListener("input",updRes);
+$("restore-btn").onclick=()=>{hid={out:[],in:[],pay:[]};saveHid();drawCats();drawPays()};
 drawOps();
 $("menu-btn").onclick=()=>$("mdlg").showModal();
 $("m-close").onclick=()=>$("mdlg").close();
