@@ -86,6 +86,8 @@ input,select{width:100%;height:44px;border:1px solid var(--line);border-radius:1
 
 <dialog id="mdlg">
 <div style="font-weight:700;font-size:17px;margin-bottom:10px">菜单</div>
+<div style="font-size:12px;color:var(--mute);margin:2px 0 6px">主货币（全年合计、月度汇总都折算成它）</div>
+<div class="cats hs" id="main-chips" style="margin-bottom:12px"></div>
 <button class="mi" id="sum-btn">月度汇总</button>
 <button class="mi" id="pre-btn">固定支出</button>
 <button class="mi" id="acct-btn">账号与同步</button>
@@ -212,8 +214,10 @@ function render(){
  const L=M.filter(r=>curOf(r)===viewCur).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
  const inc=L.filter(r=>r.type==="in").reduce((s,r)=>s+r.amount,0),exp=L.filter(r=>r.type==="out").reduce((s,r)=>s+r.amount,0);
  $("bal").textContent=mny(inc-exp);$("inc").textContent="收入 "+mny(inc);$("exp").textContent="支出 "+mny(exp);
- const yl=data.filter(r=>r.date.startsWith(y)&&curOf(r)===viewCur);
- $("yr").textContent="全年收入 "+mny(yl.filter(r=>r.type==="in").reduce((t,r)=>t+r.amount,0))+"\n全年支出 "+mny(yl.filter(r=>r.type==="out").reduce((t,r)=>t+r.amount,0));
+ const yl=data.filter(r=>r.date.startsWith(y));
+ const yi=yl.filter(r=>r.type==="in").reduce((t,r)=>t+cv(r),0),ye=yl.filter(r=>r.type==="out").reduce((t,r)=>t+cv(r),0);
+ const yf=n=>(approx(yl)>0?"≈":"")+CUR[main]+fmt(n);
+ $("yr").textContent="全年收入 "+yf(yi)+"\n全年支出 "+yf(ye)+"\n全年结余 "+yf(yi-ye);
  const el=$("list");el.textContent="";
  if(!L.length){el.innerHTML='<div class="empty">这个月还没有记录<br>点右下角「记一笔」开始</div>';return}
  let last="";
@@ -445,7 +449,7 @@ function drawSum(){
  $("stitle").textContent=sumMode==="m"?y+" 年 "+Number(m)+" 月":y+" 年";
  const mc=mk("div","cats");mc.style.marginBottom="10px";mc.append(mk("span","",""));
  const ml=mk("div","",  "主要货币");ml.style.cssText="font-size:12px;color:var(--mute);margin-bottom:4px";box.append(ml);
- Object.keys(CUR).forEach(k=>{const b=mk("button",k===main?"on":"",k);b.onclick=()=>{main=k;try{localStorage.setItem("ledger_main",k)}catch(e){}drawSum()};mc.append(b)});
+ Object.keys(CUR).forEach(k=>{const b=mk("button",k===main?"on":"",k);b.onclick=()=>setMain(k);mc.append(b)});
  mc.firstChild.remove();box.append(mc);
  const used=[...new Set(data.map(curOf))];if(!used.includes(main))used.push(main);
  if(sumMode==="m"){const L=data.filter(r=>r.date.startsWith(ym));
@@ -627,8 +631,13 @@ if(!isApp())$("upd-btn").hidden=true;else if(!(Capacitor.Plugins&&Capacitor.Plug
 $("note").addEventListener("input",fitNote);
 $("amount").addEventListener("input",updRes);
 $("restore-btn").onclick=()=>{hid={out:[],in:[],pay:[]};saveHid();drawCats();drawPays()};
-drawOps();
-$("menu-btn").onclick=()=>$("mdlg").showModal();
+drawOps();drawMainChips();
+function drawMainChips(){const c=$("main-chips");c.textContent="";
+ Object.keys(CUR).forEach(k=>{const b=document.createElement("button");b.type="button";b.textContent=k;b.className=k===main?"on":"";b.onclick=()=>setMain(k);c.append(b)})}
+function setMain(k){main=k;try{localStorage.setItem("ledger_main",k)}catch(e){}
+ drawMainChips();render();if($("sdlg").open)drawSum();
+ ensureHist(true).then(ch=>{if(ch){render();if($("sdlg").open)drawSum()}})}
+$("menu-btn").onclick=()=>{drawMainChips();$("mdlg").showModal()};
 $("m-close").onclick=()=>$("mdlg").close();
 document.querySelectorAll("#mdlg .mi").forEach(b=>b.addEventListener("click",()=>$("mdlg").close()));
 $("q").oninput=render;
