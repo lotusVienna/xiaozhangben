@@ -33,6 +33,8 @@ body{max-width:560px;margin:0 auto;padding:16px 16px 96px}
 .bl .r{margin:9px 0}.bl .h{display:flex;justify-content:space-between;font-size:14px}.bl .b{height:6px;background:var(--line);border-radius:3px;margin-top:4px}.bl .b i{display:block;height:100%;border-radius:3px}
 .sh{font-size:13px;color:var(--mute);margin:16px 0 2px}
 .yt{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}.yt td,.yt th{padding:8px 4px;text-align:right;border-bottom:1px solid var(--line)}.yt th:first-child,.yt td:first-child{text-align:left}.yt th{color:var(--mute);font-weight:400}.yt tr.cl{cursor:pointer}
+.topbar{display:flex;gap:10px;position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);margin:-8px -16px 4px;padding:8px 16px 10px}
+body::before{content:"";position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:21}
 .mb{width:44px;height:44px;flex:none;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:20px;position:relative}
 .mb i{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:var(--out);display:none}
 .mi{display:flex;align-items:center;justify-content:space-between;width:100%;height:46px;margin-bottom:8px;border:1px solid var(--line);border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left;padding:0 14px}
@@ -67,7 +69,7 @@ input,select{width:100%;height:44px;border:1px solid var(--line);border-radius:1
 </style>
 </head>
 <body>
-<div style="display:flex;gap:10px;margin-bottom:12px"><input id="q" type="search" placeholder="搜索备注、分类、方式、金额" style="flex:1;min-width:0"><button id="menu-btn" class="mb" aria-label="菜单">☰<i id="menu-dot"></i></button></div>
+<div class="topbar"><input id="q" type="search" placeholder="搜索备注、分类、方式、金额" style="flex:1;min-width:0"><button id="menu-btn" class="mb" aria-label="菜单">☰<i id="menu-dot"></i></button></div>
 <div class="top"><button id="prev" aria-label="上个月">‹</button><h1 id="mt"></h1><button id="next" aria-label="下个月">›</button></div>
 <div class="cats" id="curtabs" style="margin-top:12px"></div>
 <div class="sum"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px"><span style="font-size:13px;opacity:.85">本月结余</span><span id="yr" style="font-size:11px;opacity:.8;text-align:right;line-height:1.5;white-space:pre"></span></div><div class="bal" id="bal"></div>
