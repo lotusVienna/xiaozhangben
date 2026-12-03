@@ -34,6 +34,13 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
+      - name: Verify in-app update plugins
+        run: |
+          for p in "@capacitor/app" "@capacitor-community/file-opener" "@capacitor/filesystem"; do
+            grep -q "\"$p\"" android/app/src/main/assets/capacitor.plugins.json || { echo "Missing Capacitor plugin: $p"; exit 1; }
+          done
+          echo "Plugins OK"
+
       - name: Add install permission
         run: |
           sed -i 's|<uses-permission android:name="android.permission.INTERNET" />|&\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />|' android/app/src/main/AndroidManifest.xml
